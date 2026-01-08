@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LiveKit Test Client</title>
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.0.0/dist/livekit-client.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4.12/dist/hls.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #1a1a2e;
+      color: #eee;
+    }
+    h1 { color: #00d9ff; margin-bottom: 5px; }
+    h2 { color: #888; font-size: 14px; margin-top: 0; }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .tab {
+      padding: 10px 20px;
+      background: #16213e;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .tab.active {
+      background: #0f3460;
+      color: #00d9ff;
+    }
+    .panel {
+      display: none;
+      background: #16213e;
+      padding: 20px;
+      border-radius: 12px;
+    }
+    .panel.active { display: block; }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      color: #888;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      background: #1a1a2e;
+      color: #eee;
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #00d9ff;
+    }
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #00d9ff;
+      color: #1a1a2e;
+    }
+    .btn-primary:hover { background: #00b8d9; }
+    .btn-danger {
+      background: #e94560;
+      color: white;
+    }
+    .btn-danger:hover { background: #c73e54; }
+    .btn-secondary {
+      background: #0f3460;
+      color: #eee;
+    }
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    #status {
+      padding: 10px;
+      border-radius: 6px;
+      margin: 15px 0;
+      font-size: 13px;
+    }
+    .status-disconnected { background: #3d1a1a; color: #e94560; }
+    .status-connecting { background: #3d3d1a; color: #ffd93d; }
+    .status-connected { background: #1a3d1a; color: #6bcb77; }
+    #video-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 15px;
+      margin-top: 20px;
+    }
+    .video-tile {
+      background: #0f3460;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    .video-tile video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #000;
+    }
+    .video-tile .name {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 8px;
+      background: rgba(0,0,0,0.7);
+      font-size: 12px;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+      flex-wrap: wrap;
+    }
+    .controls button {
+      padding: 8px 16px;
+      font-size: 12px;
+    }
+    .log-container {
+      margin-top: 20px;
+    }
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .log-header h3 {
+      margin: 0;
+      color: #888;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .log-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .log-actions button {
+      padding: 6px 12px;
+      font-size: 11px;
+      background: #0f3460;
+      border: none;
+      color: #888;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .log-actions button:hover {
+      background: #16213e;
+      color: #00d9ff;
+    }
+    #log {
+      background: #0a0a14;
+      padding: 15px;
+      border-radius: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 11px;
+    }
+    .log-entry {
+      margin: 2px 0;
+      padding: 4px 6px;
+      border-radius: 3px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .log-info { color: #00d9ff; background: rgba(0,217,255,0.05); }
+    .log-error { color: #e94560; background: rgba(233,69,96,0.1); }
+    .log-success { color: #6bcb77; background: rgba(107,203,119,0.05); }
+    .log-warn { color: #ffd93d; background: rgba(255,217,61,0.05); }
+    .log-debug { color: #888; }
+    .audio-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #6bcb77;
+      border-radius: 50%;
+      margin-right: 5px;
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    #hls-player-container {
+      display: none;
+      margin-top: 20px;
+      background: #0f3460;
+      border-radius: 12px;
+      padding: 15px;
+    }
+    #hls-player-container.active { display: block; }
+    #hls-player-container h3 {
+      margin: 0 0 10px 0;
+      color: #00d9ff;
+      font-size: 14px;
+    }
+    #hls-player {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 8px;
+    }
+    .hls-controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+      align-items: center;
+    }
+    .hls-url {
+      flex: 1;
+      padding: 8px;
+      background: #1a1a2e;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      color: #888;
+      font-size: 12px;
+      font-family: monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    /* Room Stats Panel */
+    .room-stats {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 15px;
+      margin: 15px 0;
+    }
+    .stats-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #0f3460;
+    }
+    .stats-header h3 {
+      margin: 0;
+      color: #00d9ff;
+      font-size: 14px;
+    }
+    .stats-header .room-name {
+      background: #0f3460;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      color: #00d9ff;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+    .stat-item {
+      text-align: center;
+    }
+    .stat-label {
+      display: block;
+      font-size: 10px;
+      color: #888;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 18px;
+      font-weight: 600;
+      color: #eee;
+    }
+    .stat-value.sid {
+      font-size: 10px;
+      font-family: monospace;
+      color: #666;
+    }
+    .stat-value.quality-excellent { color: #6bcb77; }
+    .stat-value.quality-good { color: #a8e063; }
+    .stat-value.quality-poor { color: #ffd93d; }
+    .stat-value.quality-bad { color: #e94560; }
+    .participants-list h4 {
+      margin: 0 0 10px 0;
+      font-size: 12px;
+      color: #888;
+      text-transform: uppercase;
+    }
+    #participants-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .participant-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f3460;
+      padding: 6px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+    }
+    .participant-chip.is-local {
+      border: 1px solid #00d9ff;
+    }
+    .participant-chip .role {
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 8px;
+      text-transform: uppercase;
+    }
+    .participant-chip .role.host { background: #e94560; color: white; }
+    .participant-chip .role.speaker { background: #6bcb77; color: #1a1a2e; }
+    .participant-chip .role.broadcaster { background: #00d9ff; color: #1a1a2e; }
+    .participant-chip .role.listener { background: #888; color: white; }
+    .participant-chip .role.participant { background: #0f3460; color: #888; border: 1px solid #888; }
+    .participant-chip .mic-status {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .participant-chip .mic-status.on { background: #6bcb77; }
+    .participant-chip .mic-status.off { background: #e94560; }
+  </style>
+</head>
+<body>
+  <h1>LiveKit Test Client</h1>
+  <h2>Backend: http://localhost:8080 | LiveKit: ws://localhost:7880</h2>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="spaces">Spaces</button>
+    <button class="tab" data-tab="streams">Livestreams</button>
+    <button class="tab" data-tab="calls">AV Calls</button>
+  </div>
+
+  <!-- Spaces Panel -->
+  <div id="spaces" class="panel active">
+    <div class="form-group">
+      <label>Space Name</label>
+      <input type="text" id="space-name" value="test-space" placeholder="Enter space name">
+    </div>
+    <div class="form-group">
+      <label>Your Name</label>
+      <input type="text" id="space-user" value="User1" placeholder="Enter your name">
+    </div>
+    <div class="form-group">
+      <label>Role</label>
+      <select id="space-role">
+        <option value="host">Host (can speak + admin)</option>
+        <option value="speaker">Speaker (can speak)</option>
+        <option value="listener">Listener (audio only)</option>
+      </select>
+    </div>
+    <div class="buttons">
+      <button class="btn-primary" onclick="createSpace()">Create Space</button>
+      <button class="btn-secondary" onclick="joinSpace()">Join Space</button>
+    </div>
+  </div>
+
+  <!-- Streams Panel -->
+  <div id="streams" class="panel">
+    <div class="form-group">
+      <label>Stream Name</label>
+      <input type="text" id="stream-name" value="test-stream" placeholder="Enter stream name">
+    </div>
+    <div class="form-group">
+      <label>Your Name</label>
+      <input type="text" id="stream-user" value="Streamer1" placeholder="Enter your name">
+    </div>
+    <div class="buttons">
+      <button class="btn-primary" onclick="createStream()">Start Broadcasting</button>
+      <button class="btn-secondary" onclick="viewStream()">Watch Stream (HLS)</button>
+    </div>
+  </div>
+
+  <!-- AV Calls Panel -->
+  <div id="calls" class="panel">
+    <div class="form-group">
+      <label>Call Name</label>
+      <input type="text" id="call-name" value="test-call" placeholder="Enter call name">
+    </div>
+    <div class="form-group">
+      <label>Your Name</label>
+      <input type="text" id="call-user" value="Caller1" placeholder="Enter your name">
+    </div>
+    <div class="form-group">
+      <label>Mode</label>
+      <select id="call-mode">
+        <option value="video">Video Call</option>
+        <option value="audio">Audio Only</option>
+      </select>
+    </div>
+    <div class="buttons">
+      <button class="btn-primary" onclick="createCall()">Create Call</button>
+      <button class="btn-secondary" onclick="joinCall()">Join Call</button>
+    </div>
+  </div>
+
+  <div id="status" class="status-disconnected">Disconnected</div>
+
+  <!-- Real-time Room Stats -->
+  <div id="room-stats" class="room-stats" style="display:none;">
+    <div class="stats-header">
+      <h3>Room Stats</h3>
+      <span id="stats-room-name" class="room-name"></span>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-item">
+        <span class="stat-label">Participants</span>
+        <span id="stats-participant-count" class="stat-value">0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Connection</span>
+        <span id="stats-connection-quality" class="stat-value">-</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Latency</span>
+        <span id="stats-latency" class="stat-value">-</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Room SID</span>
+        <span id="stats-room-sid" class="stat-value sid">-</span>
+      </div>
+    </div>
+    <div class="participants-list">
+      <h4>Participants</h4>
+      <div id="participants-list"></div>
+    </div>
+  </div>
+
+  <div class="controls" id="media-controls" style="display:none;">
+    <button class="btn-secondary" onclick="toggleMic()">Toggle Mic</button>
+    <button class="btn-secondary" onclick="toggleCamera()">Toggle Camera</button>
+    <button class="btn-secondary" onclick="toggleScreen()">Share Screen</button>
+    <button class="btn-danger" onclick="disconnect()">Disconnect</button>
+  </div>
+
+  <div id="video-container"></div>
+
+  <div id="hls-player-container">
+    <h3>HLS Stream Viewer</h3>
+    <video id="hls-player" controls></video>
+    <div class="hls-controls">
+      <span class="hls-url" id="hls-url"></span>
+      <button class="btn-danger" onclick="stopHLS()">Stop</button>
+    </div>
+  </div>
+
+  <div class="log-container">
+    <div class="log-header">
+      <h3>Logs</h3>
+      <div class="log-actions">
+        <button onclick="copyLogs()">Copy Logs</button>
+        <button onclick="clearLogs()">Clear</button>
+      </div>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:8080';
+    const LIVEKIT_URL = 'ws://localhost:7880';
+
+    let room = null;
+    let localVideo = null;
+    let localAudio = null;
+    let hlsPlayer = null;
+    let statsInterval = null;
+
+    // Tab switching
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(tab.dataset.tab).classList.add('active');
+      });
+    });
+
+    const logHistory = [];
+
+    function log(message, type = 'info', data = null) {
+      const timestamp = new Date().toISOString();
+      const logEl = document.getElementById('log');
+      const entry = document.createElement('div');
+      entry.className = `log-entry log-${type}`;
+
+      let fullMessage = `[${timestamp}] [${type.toUpperCase()}] ${message}`;
+      if (data) {
+        fullMessage += '\n' + JSON.stringify(data, null, 2);
+      }
+
+      entry.textContent = fullMessage;
+      logEl.appendChild(entry);
+      logEl.scrollTop = logEl.scrollHeight;
+
+      logHistory.push(fullMessage);
+    }
+
+    function copyLogs() {
+      const text = logHistory.join('\n');
+      navigator.clipboard.writeText(text).then(() => {
+        log('Logs copied to clipboard', 'success');
+      }).catch(err => {
+        log('Failed to copy: ' + err.message, 'error');
+      });
+    }
+
+    function clearLogs() {
+      logHistory.length = 0;
+      document.getElementById('log').innerHTML = '';
+      log('Logs cleared', 'info');
+    }
+
+    // === ROOM STATS ===
+    function showRoomStats() {
+      document.getElementById('room-stats').style.display = 'block';
+    }
+
+    function hideRoomStats() {
+      document.getElementById('room-stats').style.display = 'none';
+      if (statsInterval) {
+        clearInterval(statsInterval);
+        statsInterval = null;
+      }
+    }
+
+    function updateRoomStats() {
+      if (!room) return;
+
+      // Basic room info - try multiple property paths for SDK compatibility
+      const roomName = room.name || room.roomInfo?.name || '-';
+      const roomSid = room.sid || room.roomInfo?.sid || '-';
+
+      document.getElementById('stats-room-name').textContent = roomName;
+      document.getElementById('stats-room-sid').textContent = roomSid;
+
+      // Participant count (including local)
+      const count = (room.remoteParticipants?.size || 0) + 1;
+      document.getElementById('stats-participant-count').textContent = count;
+
+      // Update participant list
+      updateParticipantsList();
+    }
+
+    function updateParticipantsList() {
+      if (!room) return;
+
+      const container = document.getElementById('participants-list');
+      container.innerHTML = '';
+
+      // Add local participant
+      const localChip = createParticipantChip(room.localParticipant, true);
+      container.appendChild(localChip);
+
+      // Add remote participants
+      room.remoteParticipants.forEach((participant) => {
+        const chip = createParticipantChip(participant, false);
+        container.appendChild(chip);
+      });
+    }
+
+    function createParticipantChip(participant, isLocal) {
+      const chip = document.createElement('div');
+      chip.className = `participant-chip ${isLocal ? 'is-local' : ''}`;
+      chip.id = `chip-${participant.identity}`;
+
+      // Parse role from metadata
+      let role = 'participant';
+      try {
+        const meta = JSON.parse(participant.metadata || '{}');
+        role = meta.role || 'participant';
+      } catch (e) {}
+
+      // Check mic status
+      const isMicOn = participant.isMicrophoneEnabled;
+
+      chip.innerHTML = `
+        <span class="mic-status ${isMicOn ? 'on' : 'off'}"></span>
+        <span class="name">${isLocal ? '(You) ' : ''}${participant.identity}</span>
+        <span class="role ${role}">${role}</span>
+      `;
+
+      return chip;
+    }
+
+    function updateParticipantChip(participant) {
+      const chip = document.getElementById(`chip-${participant.identity}`);
+      if (!chip) return;
+
+      const micStatus = chip.querySelector('.mic-status');
+      if (micStatus) {
+        micStatus.className = `mic-status ${participant.isMicrophoneEnabled ? 'on' : 'off'}`;
+      }
+    }
+
+    async function updateConnectionStats() {
+      if (!room || !room.localParticipant) return;
+
+      const qualityEl = document.getElementById('stats-connection-quality');
+      const latencyEl = document.getElementById('stats-latency');
+
+      try {
+        // Get connection quality - LiveKit uses ConnectionQuality enum
+        const quality = room.localParticipant.connectionQuality;
+
+        // ConnectionQuality: UNKNOWN=0, EXCELLENT=1, GOOD=2, POOR=3, LOST=4
+        const qualityMap = {
+          [LivekitClient.ConnectionQuality.Unknown]: { text: 'Unknown', class: '' },
+          [LivekitClient.ConnectionQuality.Excellent]: { text: 'Excellent', class: 'quality-excellent' },
+          [LivekitClient.ConnectionQuality.Good]: { text: 'Good', class: 'quality-good' },
+          [LivekitClient.ConnectionQuality.Poor]: { text: 'Poor', class: 'quality-poor' },
+          [LivekitClient.ConnectionQuality.Lost]: { text: 'Lost', class: 'quality-bad' },
+        };
+
+        const qualityInfo = qualityMap[quality] || { text: `${quality}`, class: '' };
+        qualityEl.textContent = qualityInfo.text;
+        qualityEl.className = `stat-value ${qualityInfo.class}`;
+
+        // Get RTT/latency from engine stats if available
+        if (room.engine && room.engine.pcManager) {
+          const pc = room.engine.pcManager.publisher?.pc || room.engine.pcManager.subscriber?.pc;
+          if (pc) {
+            const stats = await pc.getStats();
+            stats.forEach(report => {
+              if (report.type === 'candidate-pair' && report.state === 'succeeded') {
+                if (report.currentRoundTripTime) {
+                  const latency = Math.round(report.currentRoundTripTime * 1000);
+                  latencyEl.textContent = `${latency}ms`;
+                }
+              }
+            });
+          }
+        }
+      } catch (e) {
+        // Stats might not be available yet
+      }
+    }
+
+    function startStatsUpdates() {
+      updateRoomStats();
+      updateConnectionStats();
+
+      // Update stats every 2 seconds
+      statsInterval = setInterval(() => {
+        updateRoomStats();
+        updateConnectionStats();
+      }, 2000);
+    }
+
+    function setStatus(text, type) {
+      const status = document.getElementById('status');
+      status.textContent = text;
+      status.className = `status-${type}`;
+    }
+
+    async function apiCall(endpoint, method = 'GET', body = null) {
+      const url = `${API_URL}${endpoint}`;
+      log(`API ${method} ${endpoint}`, 'debug', body);
+
+      const options = {
+        method,
+        headers: { 'Content-Type': 'application/json' }
+      };
+      if (body) options.body = JSON.stringify(body);
+
+      try {
+        const res = await fetch(url, options);
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          log(`API Error: ${res.status} ${endpoint}`, 'error', data);
+        } else {
+          log(`API Response: ${method} ${endpoint}`, 'debug', data);
+        }
+
+        return data;
+      } catch (err) {
+        log(`API Request Failed: ${endpoint}`, 'error', { message: err.message });
+        return { error: 'network_error', message: err.message };
+      }
+    }
+
+    async function connectToRoom(token, audioOnly = false) {
+      log(`Connecting to room (audioOnly: ${audioOnly})`, 'info');
+
+      if (room) {
+        log('Disconnecting from previous room', 'warn');
+        await room.disconnect();
+      }
+
+      room = new LivekitClient.Room({
+        adaptiveStream: true,
+        dynacast: true,
+      });
+
+      // Connection state changes
+      room.on(LivekitClient.RoomEvent.ConnectionStateChanged, (state) => {
+        log(`Connection state: ${state}`, 'info');
+      });
+
+      room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+        log(`Track subscribed`, 'success', {
+          kind: track.kind,
+          participant: participant.identity,
+          trackSid: track.sid,
+          source: publication.source
+        });
+        attachTrack(track, participant);
+      });
+
+      room.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+        log(`Track unsubscribed`, 'info', {
+          kind: track.kind,
+          participant: participant.identity
+        });
+        detachTrack(track, participant);
+      });
+
+      room.on(LivekitClient.RoomEvent.TrackPublished, (publication, participant) => {
+        log(`Track published by ${participant.identity}`, 'info', {
+          kind: publication.kind,
+          source: publication.source,
+          trackSid: publication.trackSid
+        });
+      });
+
+      room.on(LivekitClient.RoomEvent.LocalTrackPublished, (publication, participant) => {
+        log(`Local track published`, 'success', {
+          kind: publication.kind,
+          source: publication.source,
+          trackSid: publication.trackSid
+        });
+      });
+
+      room.on(LivekitClient.RoomEvent.ParticipantConnected, (participant) => {
+        log(`Participant joined`, 'success', {
+          identity: participant.identity,
+          sid: participant.sid,
+          metadata: participant.metadata
+        });
+      });
+
+      room.on(LivekitClient.RoomEvent.ParticipantDisconnected, (participant) => {
+        log(`Participant left: ${participant.identity}`, 'warn');
+        removeParticipantTile(participant.identity);
+      });
+
+      room.on(LivekitClient.RoomEvent.Disconnected, (reason) => {
+        log(`Disconnected from room`, 'error', { reason });
+        setStatus('Disconnected', 'disconnected');
+        document.getElementById('media-controls').style.display = 'none';
+        document.getElementById('video-container').innerHTML = '';
+        hideRoomStats();
+      });
+
+      // Track mute/unmute for updating participant chips
+      room.on(LivekitClient.RoomEvent.TrackMuted, (publication, participant) => {
+        log(`Track muted: ${publication.kind} by ${participant.identity}`, 'info');
+        updateParticipantChip(participant);
+      });
+
+      room.on(LivekitClient.RoomEvent.TrackUnmuted, (publication, participant) => {
+        log(`Track unmuted: ${publication.kind} by ${participant.identity}`, 'info');
+        updateParticipantChip(participant);
+      });
+
+      room.on(LivekitClient.RoomEvent.LocalTrackUnpublished, (publication, participant) => {
+        log(`Local track unpublished: ${publication.kind}`, 'info');
+        updateParticipantChip(participant);
+      });
+
+      room.on(LivekitClient.RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+        log(`Connection quality changed for ${participant.identity}: ${quality}`, 'debug');
+      });
+
+      room.on(LivekitClient.RoomEvent.MediaDevicesError, (err) => {
+        log(`Media device error`, 'error', { message: err.message });
+      });
+
+      room.on(LivekitClient.RoomEvent.RoomMetadataChanged, (metadata) => {
+        log(`Room metadata changed`, 'info', { metadata });
+      });
+
+      setStatus('Connecting...', 'connecting');
+      log(`Attempting WebSocket connection to ${LIVEKIT_URL}`, 'info');
+
+      try {
+        await room.connect(LIVEKIT_URL, token);
+        log(`Connected to room`, 'success', {
+          roomName: room.name,
+          roomSid: room.sid,
+          localParticipant: room.localParticipant.identity,
+          permissions: room.localParticipant.permissions
+        });
+        setStatus(`Connected to ${room.name}`, 'connected');
+        document.getElementById('media-controls').style.display = 'flex';
+
+        // Show and start real-time stats
+        showRoomStats();
+        startStatsUpdates();
+
+        // Publish tracks based on permissions
+        if (room.localParticipant.permissions.canPublish) {
+          log(`Publishing tracks (audioOnly: ${audioOnly})`, 'info');
+          try {
+            if (audioOnly) {
+              await room.localParticipant.setMicrophoneEnabled(true);
+              log('Microphone enabled', 'success');
+            } else {
+              await room.localParticipant.enableCameraAndMicrophone();
+              log('Camera and microphone enabled', 'success');
+            }
+          } catch (mediaErr) {
+            log(`Failed to enable media devices`, 'error', { message: mediaErr.message });
+          }
+
+          // Show local tracks
+          room.localParticipant.videoTrackPublications.forEach((pub) => {
+            if (pub.track) attachTrack(pub.track, room.localParticipant, true);
+          });
+        } else {
+          log('No publish permissions - listen only mode', 'warn');
+        }
+
+        // Show existing participants' tracks
+        const remoteCount = room.remoteParticipants.size;
+        log(`Found ${remoteCount} existing participants`, 'info');
+        room.remoteParticipants.forEach((participant) => {
+          participant.trackPublications.forEach((pub) => {
+            if (pub.track) attachTrack(pub.track, participant);
+          });
+        });
+
+      } catch (err) {
+        log(`Connection failed`, 'error', {
+          message: err.message,
+          stack: err.stack
+        });
+        setStatus('Connection failed', 'disconnected');
+      }
+    }
+
+    function attachTrack(track, participant, isLocal = false) {
+      const container = document.getElementById('video-container');
+      let tile = document.getElementById(`tile-${participant.identity}`);
+
+      if (!tile) {
+        tile = document.createElement('div');
+        tile.id = `tile-${participant.identity}`;
+        tile.className = 'video-tile';
+        tile.innerHTML = `
+          <video autoplay playsinline ${isLocal ? 'muted' : ''}></video>
+          <div class="name">${isLocal ? '(You) ' : ''}${participant.identity}</div>
+        `;
+        container.appendChild(tile);
+      }
+
+      const video = tile.querySelector('video');
+
+      if (track.kind === 'video') {
+        track.attach(video);
+      } else if (track.kind === 'audio' && !isLocal) {
+        const audio = document.createElement('audio');
+        audio.autoplay = true;
+        track.attach(audio);
+        tile.appendChild(audio);
+
+        // Add audio indicator
+        const nameEl = tile.querySelector('.name');
+        if (!nameEl.querySelector('.audio-indicator')) {
+          const indicator = document.createElement('span');
+          indicator.className = 'audio-indicator';
+          nameEl.prepend(indicator);
+        }
+      }
+    }
+
+    function detachTrack(track, participant) {
+      track.detach();
+    }
+
+    function removeParticipantTile(identity) {
+      const tile = document.getElementById(`tile-${identity}`);
+      if (tile) tile.remove();
+    }
+
+    // === SPACES ===
+    async function createSpace() {
+      const name = document.getElementById('space-name').value;
+      const user = document.getElementById('space-user').value;
+
+      log(`Creating space: ${name}...`);
+      const res = await apiCall('/api/spaces', 'POST', {
+        name,
+        hostIdentity: user,
+        hostName: user
+      });
+
+      if (res.error) {
+        log(`Error: ${res.message}`, 'error');
+        return;
+      }
+
+      log(`Space created, egress ID: ${res.egressId}`, 'success');
+      await connectToRoom(res.hostToken, true);
+    }
+
+    async function joinSpace() {
+      const name = document.getElementById('space-name').value;
+      const user = document.getElementById('space-user').value;
+      const role = document.getElementById('space-role').value;
+
+      log(`Joining space: ${name} as ${role}...`);
+      const res = await apiCall(`/api/spaces/${name}/join`, 'POST', {
+        identity: user,
+        name: user,
+        role
+      });
+
+      if (res.error) {
+        log(`Error: ${res.message}`, 'error');
+        return;
+      }
+
+      if (res.type === 'hls') {
+        log(`HLS stream available: ${res.hlsEndpoint}`, 'success');
+        alert(`HLS URL: ${res.hlsEndpoint}`);
+      } else {
+        await connectToRoom(res.token, true);
+      }
+    }
+
+    // === STREAMS ===
+    async function createStream() {
+      const name = document.getElementById('stream-name').value;
+      const user = document.getElementById('stream-user').value;
+
+      log(`Creating stream: ${name}...`);
+      const res = await apiCall('/api/streams', 'POST', {
+        name,
+        broadcasterIdentity: user,
+        broadcasterName: user
+      });
+
+      if (res.error) {
+        log(`Error: ${res.message}`, 'error');
+        return;
+      }
+
+      log(`Stream created, egress ID: ${res.egressId}`, 'success');
+      await connectToRoom(res.broadcasterToken, false);
+    }
+
+    async function viewStream() {
+      const name = document.getElementById('stream-name').value;
+
+      log(`Getting HLS URL for stream: ${name}...`);
+      const res = await apiCall(`/api/streams/${name}/hls`);
+
+      if (res.error) {
+        log(`Error: ${res.message}`, 'error');
+        return;
+      }
+
+      log(`HLS URL: ${res.hlsEndpoint}`, 'success');
+      playHLS(res.hlsEndpoint);
+    }
+
+    function playHLS(url) {
+      const video = document.getElementById('hls-player');
+      const container = document.getElementById('hls-player-container');
+      const urlDisplay = document.getElementById('hls-url');
+
+      urlDisplay.textContent = url;
+      container.classList.add('active');
+
+      if (hlsPlayer) {
+        hlsPlayer.destroy();
+      }
+
+      if (Hls.isSupported()) {
+        hlsPlayer = new Hls({
+          liveSyncDuration: 3,
+          liveMaxLatencyDuration: 10,
+          enableWorker: true,
+        });
+        hlsPlayer.loadSource(url);
+        hlsPlayer.attachMedia(video);
+        hlsPlayer.on(Hls.Events.MANIFEST_PARSED, () => {
+          log('HLS manifest loaded, starting playback...', 'success');
+          video.play().catch(e => log(`Autoplay blocked: ${e.message}`, 'error'));
+        });
+        hlsPlayer.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            log(`HLS Error: ${data.type} - ${data.details}`, 'error');
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              log('Network error - stream may not be ready yet. Retrying...', 'info');
+              setTimeout(() => hlsPlayer.loadSource(url), 3000);
+            }
+          }
+        });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        // Native HLS support (Safari)
+        video.src = url;
+        video.addEventListener('loadedmetadata', () => {
+          video.play();
+        });
+      } else {
+        log('HLS is not supported in this browser', 'error');
+      }
+    }
+
+    function stopHLS() {
+      if (hlsPlayer) {
+        hlsPlayer.destroy();
+        hlsPlayer = null;
+      }
+      const video = document.getElementById('hls-player');
+      video.src = '';
+      document.getElementById('hls-player-container').classList.remove('active');
+      log('HLS playback stopped');
+    }
+
+    // === AV CALLS ===
+    async function createCall() {
+      const name = document.getElementById('call-name').value;
+      const user = document.getElementById('call-user').value;
+      const mode = document.getElementById('call-mode').value;
+
+      log(`Creating ${mode} call: ${name}...`);
+      const res = await apiCall('/api/av-calls', 'POST', { name, mode });
+
+      if (res.error) {
+        log(`Error: ${res.message}`, 'error');
+        return;
+      }
+
+      log(`Call created`, 'success');
+
+      // Now join it
+      const joinRes = await apiCall(`/api/av-calls/${name}/join`, 'POST', {
+        identity: user,
+        name: user
+      });
+
+      if (joinRes.error) {
+        log(`Error joining: ${joinRes.message}`, 'error');
+        return;
+      }
+
+      await connectToRoom(joinRes.token, mode === 'audio');
+    }
+
+    async function joinCall() {
+      const name = document.getElementById('call-name').value;
+      const user = document.getElementById('call-user').value;
+      const mode = document.getElementById('call-mode').value;
+
+      log(`Joining call: ${name}...`);
+      const res = await apiCall(`/api/av-calls/${name}/join`, 'POST', {
+        identity: user,
+        name: user
+      });
+
+      if (res.error) {
+        log(`Error: ${res.message}`, 'error');
+        return;
+      }
+
+      await connectToRoom(res.token, mode === 'audio');
+    }
+
+    // === MEDIA CONTROLS ===
+    async function toggleMic() {
+      if (!room) return;
+      const enabled = room.localParticipant.isMicrophoneEnabled;
+      await room.localParticipant.setMicrophoneEnabled(!enabled);
+      log(`Microphone ${!enabled ? 'enabled' : 'disabled'}`);
+    }
+
+    async function toggleCamera() {
+      if (!room) return;
+      const enabled = room.localParticipant.isCameraEnabled;
+      await room.localParticipant.setCameraEnabled(!enabled);
+      log(`Camera ${!enabled ? 'enabled' : 'disabled'}`);
+    }
+
+    async function toggleScreen() {
+      if (!room) return;
+      const enabled = room.localParticipant.isScreenShareEnabled;
+      await room.localParticipant.setScreenShareEnabled(!enabled);
+      log(`Screen share ${!enabled ? 'enabled' : 'disabled'}`);
+    }
+
+    async function disconnect() {
+      if (room) {
+        await room.disconnect();
+        room = null;
+        hideRoomStats();
+        log('Disconnected');
+      }
+    }
+
+    log('Client ready. Select a feature and connect!', 'success');
+  </script>
+</body>
+</html>

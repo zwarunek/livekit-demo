@@ -1,0 +1,17 @@
+# LiveKit Egress Service Configuration
+# For development use - update for production
+
+api_key: devkey
+api_secret: devsecret123456789012345678901234
+ws_url: ws://host.docker.internal:7880
+insecure: true  # Only for local dev; use wss:// in production
+
+redis:
+  address: redis:6379
+
+log_level: debug
+health_port: 9090
+
+# Local file storage for development
+file_output:
+  local: true

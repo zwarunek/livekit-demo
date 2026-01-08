@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: livekit-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --protected-mode no
+    volumes:
+      - redis-data:/data
+
+  livekit-server:
+    image: livekit/livekit-server:latest
+    container_name: livekit-server
+    restart: unless-stopped
+    ports:
+      - "7880:7880"             # HTTP/WebSocket API
+      - "7881:7881"             # WebRTC over TCP
+      - "7882:7882/udp"         # WebRTC UDP (primary)
+      - "50000-50100:50000-50100/udp"  # WebRTC media ports (dev range)
+    volumes:
+      - ./livekit.yaml:/livekit.yaml:ro
+    command: --config /livekit.yaml --bind 0.0.0.0
+    depends_on:
+      - redis
+
+  egress:
+    image: livekit/egress:latest
+    container_name: livekit-egress
+    restart: unless-stopped
+    cap_add:
+      - SYS_ADMIN  # Required for Chrome sandboxing
+    environment:
+      - EGRESS_CONFIG_FILE=/etc/egress/config.yaml
+    volumes:
+      - ./egress-config.yaml:/etc/egress/config.yaml:ro
+      - ./recordings:/recordings
+    depends_on:
+      - redis
+      - livekit-server
+
+volumes:
+  redis-data:

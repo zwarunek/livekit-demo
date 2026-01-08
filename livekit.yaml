@@ -1,0 +1,30 @@
+# LiveKit Server Configuration
+# For development use - update for production
+
+port: 7880
+log_level: info
+
+# API Keys - Generate secure random values for production
+# Format: api_key: api_secret
+keys:
+  devkey: devsecret123456789012345678901234
+
+rtc:
+  port_range_start: 50000
+  port_range_end: 50100
+  tcp_port: 7881
+  # For Windows Docker - must set node_ip for ICE candidates
+  node_ip: "127.0.0.1"
+  use_external_ip: false
+  # Enable TCP fallback for environments where UDP is blocked
+  use_ice_lite: true
+
+redis:
+  address: redis:6379
+
+room:
+  auto_create: true
+  empty_timeout: 300        # 5 minutes
+  departure_timeout: 20     # 20 seconds grace period
+  max_participants: 100
+  enable_remote_unmute: true
